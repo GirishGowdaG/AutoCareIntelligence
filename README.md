@@ -20,6 +20,18 @@ flowchart LR
 
 The historical generator produces ten source tables, including 400 vehicles and 114,764 sensor readings. The replay notebook writes 120 synthetic events per new hourly JSON file. Auto Loader ingests these files incrementally during a triggered Lakeflow run. Silver validates keys, ranges, and relationships and deduplicates events. Gold aggregates facts at the appropriate grain before joining them for reporting.
 
+## Screenshots
+
+### Fleet overview
+
+![Published Databricks Fleet overview with six KPI cards](databricks/screenshots/fleet-overview.png)
+
+### Bronze, Silver, and Gold ETL pipeline
+
+![Databricks Lakeflow pipeline graph and completed update](databricks/screenshots/bronze-silver-gold.png)
+
+[Browse the ETL pipeline source](databricks/programs/03_medallion_lakeflow.py) or follow the [Databricks setup guide](databricks/README.md) to recreate it in your workspace.
+
 ## Reproduce the project
 
 Follow the [click-by-click Databricks setup guide](databricks/README.md). The [seven notebook exports and dashboard definition](databricks/programs/) are ready to import into your own workspace.
