@@ -45,5 +45,3 @@ A scheduled test ingested a separate three-event upload. All three events reache
 ## Technology
 
 Databricks, Unity Catalog, Delta Lake, Auto Loader, Lakeflow Spark Declarative Pipelines, Lakeflow Jobs, Python, PySpark, Spark SQL, pandas, NumPy, scikit-learn, MLflow, and Databricks AI/BI.
-
-The [earlier local implementation](https://github.com/GirishGowdaG/AutoCareIntelligence/tree/b65a312) is available in repository history. The existing local-stack source and CI remain available in this repository.

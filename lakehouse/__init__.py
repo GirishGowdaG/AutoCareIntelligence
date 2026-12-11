@@ -1,1 +1,0 @@
-"""AutoCare Intelligence Lakehouse Module."""
