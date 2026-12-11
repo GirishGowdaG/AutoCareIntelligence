@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # ACP | Generate the synthetic source snapshots
+# MAGIC # AutoCare | Generate the synthetic source snapshots
 # MAGIC Fleet, sensor events, diagnostics, dealer service, warranty and parts. Synthetic data only.
 
 # COMMAND ----------

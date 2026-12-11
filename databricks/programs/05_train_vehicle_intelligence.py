@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # ACP | Train and evaluate four models
+# MAGIC # AutoCare | Train and evaluate four models
 # MAGIC The data is synthetic. Failure risk means a diagnostics-related service visit within three days. Model scores are decision-support signals.
 
 # COMMAND ----------
@@ -17,7 +17,7 @@ dbutils.widgets.text("catalog","autocare")
 c=dbutils.widgets.get("catalog")
 assert c.replace("_","").isalnum()
 user = spark.sql("SELECT current_user()").first()[0]
-mlflow.set_experiment(f"/Users/{user}/ACP/ACP vehicle intelligence")
+mlflow.set_experiment(f"/Users/{user}/AutoCare/AutoCare vehicle intelligence")
 
 def data(name):
     return spark.table(f"{c}.gold.{name}").toPandas()

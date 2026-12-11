@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # ACP | Replay telemetry into the managed landing volume
+# MAGIC # AutoCare | Replay telemetry into the managed landing volume
 # MAGIC Each hourly file is immutable. A rerun in the same hour reuses the same payload.
 
 # COMMAND ----------

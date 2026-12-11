@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # ACP | Warehouse verification
+# MAGIC # AutoCare | Warehouse verification
 # MAGIC Reconcile Gold facts to Silver and compare raw replay to the scored feed. A failed check blocks publishing new decisions.
 
 # COMMAND ----------

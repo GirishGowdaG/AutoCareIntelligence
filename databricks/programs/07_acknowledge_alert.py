@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # ACP | Acknowledge an alert
+# MAGIC # AutoCare | Acknowledge an alert
 # MAGIC Supply the full alert ID from the Alert Center and an optional note. Unity Catalog controls who has write access.
 
 # COMMAND ----------

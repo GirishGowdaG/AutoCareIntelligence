@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # ACP | Lakeflow Bronze, Silver and Gold
+# MAGIC # AutoCare | Lakeflow Bronze, Silver and Gold
 # MAGIC Auto Loader ingests replay files incrementally. Expectations govern the clean layer. Gold facts retain source grain and marts aggregate each fact before joining.
 
 # COMMAND ----------

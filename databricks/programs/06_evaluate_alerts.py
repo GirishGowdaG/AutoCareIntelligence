@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # ACP | Decision rules and audit trail
+# MAGIC # AutoCare | Decision rules and audit trail
 # MAGIC Model risk, warranty trends, parts shortage and diagnostic events become reviewable alerts.
 
 # COMMAND ----------
@@ -51,7 +51,7 @@ spark.sql(events).dropDuplicates(["alert_id"]).createOrReplaceTempView("acp_aler
 spark.sql(f"""MERGE INTO {c}.ops.alerts t USING acp_alert_candidates s ON t.alert_id=s.alert_id
 WHEN NOT MATCHED THEN INSERT *""")
 spark.sql(f"""MERGE INTO {c}.ops.alert_audit t
-USING (SELECT alert_id, 'created' action, 'ACP rules' actor, opened_at action_at, reason note FROM {c}.ops.alerts) s
+USING (SELECT alert_id, 'created' action, 'AutoCare rules' actor, opened_at action_at, reason note FROM {c}.ops.alerts) s
 ON t.alert_id=s.alert_id AND t.action=s.action
 WHEN NOT MATCHED THEN INSERT *""")
 spark.sql(f"""CREATE OR REPLACE VIEW {c}.gold.alert_center AS
