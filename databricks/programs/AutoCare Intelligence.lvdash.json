@@ -1,0 +1,2480 @@
+{
+  "datasets": [
+    {
+      "name": "fleet",
+      "displayName": "Dealer-day measures",
+      "queryLines": [
+        "SELECT * FROM autocare.gold.mart_dealer_daily"
+      ]
+    },
+    {
+      "name": "components",
+      "displayName": "Diagnostic events",
+      "queryLines": [
+        "SELECT * FROM autocare.gold.mart_component_faults"
+      ]
+    },
+    {
+      "name": "vehicle",
+      "displayName": "Daily vehicle health",
+      "queryLines": [
+        "SELECT * FROM autocare.gold.mart_vehicle_daily"
+      ]
+    },
+    {
+      "name": "vehicle_faults",
+      "displayName": "Vehicle trouble codes",
+      "queryLines": [
+        "SELECT day,event_at,vehicle_id,dealer_id,dtc_code,component,severity FROM autocare.gold.fact_diagnostics"
+      ]
+    },
+    {
+      "name": "vehicle_service",
+      "displayName": "Vehicle service history",
+      "queryLines": [
+        "SELECT service_date AS day,vehicle_id,dealer_id,issue,part_id,quantity,cost_usd FROM autocare.gold.fact_service"
+      ]
+    },
+    {
+      "name": "replay",
+      "displayName": "Latest cloud replay events",
+      "queryLines": [
+        "SELECT * FROM autocare.gold.mart_replay_feed ORDER BY event_at DESC LIMIT 100"
+      ]
+    },
+    {
+      "name": "claims",
+      "displayName": "Enriched warranty claims",
+      "queryLines": [
+        "SELECT w.claim_date AS day,w.claim_id,w.vehicle_id,w.dealer_id,w.part_name,w.component,w.claim_usd,\n",
+        "IF(a.claim_id IS NULL,'Standard','Review') AS anomaly_status\n",
+        "FROM autocare.gold.fact_warranty w LEFT JOIN autocare.ml.warranty_anomalies a USING(claim_id)\n",
+        "ORDER BY w.claim_date DESC"
+      ]
+    },
+    {
+      "name": "stock",
+      "displayName": "Latest inventory position",
+      "queryLines": [
+        "SELECT dealer_id,part_id,part_name,snapshot_date,available_stock,lead_time_days,units_30d,reorder_point,stock_status\n",
+        "FROM autocare.gold.mart_parts_risk ORDER BY stock_status, units_30d DESC"
+      ]
+    },
+    {
+      "name": "risks",
+      "displayName": "Three-day vehicle service risk",
+      "queryLines": [
+        "SELECT * FROM autocare.ml.failure_risk ORDER BY risk_score DESC"
+      ]
+    },
+    {
+      "name": "forecasts",
+      "displayName": "Seven-day service forecast",
+      "queryLines": [
+        "SELECT cast(forecast_date as date) day,dealer_id,expected_visits FROM autocare.ml.service_forecast"
+      ]
+    },
+    {
+      "name": "sensor_anomalies",
+      "displayName": "Sensor anomalies",
+      "queryLines": [
+        "SELECT vehicle_id,dealer_id,as_of,anomaly_score,threshold\n",
+        "FROM autocare.ml.sensor_anomalies ORDER BY as_of DESC,anomaly_score DESC LIMIT 150"
+      ]
+    },
+    {
+      "name": "alerts",
+      "displayName": "Action register",
+      "queryLines": [
+        "SELECT opened_at,severity,rule,entity_id,dealer_id,status,owner,reason,alert_id\n",
+        "FROM autocare.gold.alert_center ORDER BY opened_at DESC,alert_id"
+      ]
+    },
+    {
+      "name": "audit",
+      "displayName": "Decision audit history",
+      "queryLines": [
+        "SELECT action_at,action,actor,alert_id,note\n",
+        "FROM autocare.ops.alert_audit ORDER BY action_at DESC LIMIT 100"
+      ]
+    },
+    {
+      "name": "checks",
+      "displayName": "Latest reconciliation",
+      "queryLines": [
+        "SELECT checked_at,run_key,check_name,expected,observed,passed\n",
+        "FROM autocare.ops.quality_checks QUALIFY row_number() OVER(PARTITION BY check_name ORDER BY checked_at DESC)=1\n",
+        "ORDER BY check_name"
+      ]
+    },
+    {
+      "name": "model_metrics",
+      "displayName": "Held-out evaluation",
+      "queryLines": [
+        "SELECT * FROM autocare.ml.model_evaluation ORDER BY model_name, metric"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "fleet_overview",
+      "displayName": "Fleet overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "fleet_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# AutoCare Intelligence\n",
+                "Synthetic fleet operations, vehicle diagnostics and after-sales performance."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "fleet_dates",
+            "queries": [
+              {
+                "name": "fleet_day",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "components_day",
+                "query": {
+                  "datasetName": "components",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "day",
+                    "displayName": "Date range",
+                    "queryName": "fleet_day"
+                  },
+                  {
+                    "fieldName": "day",
+                    "displayName": "Date range",
+                    "queryName": "components_day"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Date range"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "fleet_dealers",
+            "queries": [
+              {
+                "name": "fleet_dealer_id",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "components_dealer_id",
+                "query": {
+                  "datasetName": "components",
+                  "fields": [
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealers",
+                    "queryName": "fleet_dealer_id"
+                  },
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealers",
+                    "queryName": "components_dealer_id"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Dealers"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_util",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "TRY_DIVIDE(SUM(`active_vehicle_days`),SUM(`fleet_days`))"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "metric",
+                  "displayName": "Vehicle utilization",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Vehicle utilization"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_service",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "100*TRY_DIVIDE(SUM(`service_visits`),SUM(`fleet_days`))"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "metric",
+                  "displayName": "Service visits per 100 fleet-days",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Service visits per 100 fleet-days"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_warranty",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "sum(warranty_cost_usd)",
+                      "expression": "SUM(`warranty_cost_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Warranty cost",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(warranty_cost_usd)",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "displayName": "Warranty cost"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 4,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_dtc",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "1000*TRY_DIVIDE(SUM(`diagnostic_events`),SUM(`readings`))"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "metric",
+                  "displayName": "Faults per 1,000 readings",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Faults per 1,000 readings"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_revenue",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "sum(service_cost_usd)",
+                      "expression": "SUM(`service_cost_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Dealer service value",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(service_cost_usd)",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "INR",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "displayName": "Dealer service value"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 8,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_parts",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "SUM(`parts_demand`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "metric",
+                  "displayName": "Parts used",
+                  "format": {
+                    "type": "number",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Parts used"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 8,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "fleet_trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "active_vehicles",
+                      "expression": "SUM(`active_vehicle_days`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "displayName": "Date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "active_vehicles",
+                  "displayName": "Active vehicles",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Active vehicles by day"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 7,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "fault_mix",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "components",
+                  "fields": [
+                    {
+                      "name": "component",
+                      "expression": "`component`"
+                    },
+                    {
+                      "name": "events",
+                      "expression": "SUM(`fault_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "component",
+                  "displayName": "Component",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "events",
+                  "displayName": "Diagnostic events",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Faults by component"
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 12,
+            "width": 5,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "vehicle_360",
+      "displayName": "Vehicle 360",
+      "layout": [
+        {
+          "widget": {
+            "name": "vehicle_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Vehicle history\n",
+                "Select a vehicle to connect readings, fault codes and work orders."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "vehicle_filter",
+            "queries": [
+              {
+                "name": "vehicle_vehicle_id",
+                "query": {
+                  "datasetName": "vehicle",
+                  "fields": [
+                    {
+                      "name": "vehicle_id",
+                      "expression": "`vehicle_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "vehicle_faults_vehicle_id",
+                "query": {
+                  "datasetName": "vehicle_faults",
+                  "fields": [
+                    {
+                      "name": "vehicle_id",
+                      "expression": "`vehicle_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "vehicle_service_vehicle_id",
+                "query": {
+                  "datasetName": "vehicle_service",
+                  "fields": [
+                    {
+                      "name": "vehicle_id",
+                      "expression": "`vehicle_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "vehicle_id",
+                    "displayName": "Vehicle",
+                    "queryName": "vehicle_vehicle_id"
+                  },
+                  {
+                    "fieldName": "vehicle_id",
+                    "displayName": "Vehicle",
+                    "queryName": "vehicle_faults_vehicle_id"
+                  },
+                  {
+                    "fieldName": "vehicle_id",
+                    "displayName": "Vehicle",
+                    "queryName": "vehicle_service_vehicle_id"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Vehicle"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "vehicle_dates",
+            "queries": [
+              {
+                "name": "vehicle_day",
+                "query": {
+                  "datasetName": "vehicle",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "vehicle_faults_day",
+                "query": {
+                  "datasetName": "vehicle_faults",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "vehicle_service_day",
+                "query": {
+                  "datasetName": "vehicle_service",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "day",
+                    "displayName": "Date range",
+                    "queryName": "vehicle_day"
+                  },
+                  {
+                    "fieldName": "day",
+                    "displayName": "Date range",
+                    "queryName": "vehicle_faults_day"
+                  },
+                  {
+                    "fieldName": "day",
+                    "displayName": "Date range",
+                    "queryName": "vehicle_service_day"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Date range"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "temperature",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "vehicle",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "temperature",
+                      "expression": "MAX(`peak_temp`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "displayName": "Date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "temperature",
+                  "displayName": "Peak temperature °C",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Daily peak temperature"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "voltage",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "vehicle",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "voltage",
+                      "expression": "MIN(`min_battery`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "displayName": "Date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "voltage",
+                  "displayName": "Minimum voltage",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Daily minimum battery voltage"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "vehicle_fault_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "vehicle_faults",
+                  "fields": [
+                    {
+                      "name": "event_at",
+                      "expression": "`event_at`"
+                    },
+                    {
+                      "name": "vehicle_id",
+                      "expression": "`vehicle_id`"
+                    },
+                    {
+                      "name": "dtc_code",
+                      "expression": "`dtc_code`"
+                    },
+                    {
+                      "name": "component",
+                      "expression": "`component`"
+                    },
+                    {
+                      "name": "severity",
+                      "expression": "`severity`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "event_at",
+                    "displayName": "Event time"
+                  },
+                  {
+                    "fieldName": "vehicle_id",
+                    "displayName": "Vehicle"
+                  },
+                  {
+                    "fieldName": "dtc_code",
+                    "displayName": "DTC"
+                  },
+                  {
+                    "fieldName": "component",
+                    "displayName": "Component"
+                  },
+                  {
+                    "fieldName": "severity",
+                    "displayName": "Severity"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Diagnostic history"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "vehicle_service_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "vehicle_service",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "vehicle_id",
+                      "expression": "`vehicle_id`"
+                    },
+                    {
+                      "name": "issue",
+                      "expression": "`issue`"
+                    },
+                    {
+                      "name": "part_id",
+                      "expression": "`part_id`"
+                    },
+                    {
+                      "name": "cost_usd",
+                      "expression": "`cost_usd`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "day",
+                    "displayName": "Date"
+                  },
+                  {
+                    "fieldName": "vehicle_id",
+                    "displayName": "Vehicle"
+                  },
+                  {
+                    "fieldName": "issue",
+                    "displayName": "Service work"
+                  },
+                  {
+                    "fieldName": "part_id",
+                    "displayName": "Part"
+                  },
+                  {
+                    "fieldName": "cost_usd",
+                    "displayName": "Cost",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Service history"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "dealer_operations",
+      "displayName": "Dealer operations",
+      "layout": [
+        {
+          "widget": {
+            "name": "ops_dates",
+            "queries": [
+              {
+                "name": "fleet_day",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "day",
+                    "displayName": "Date range",
+                    "queryName": "fleet_day"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Date range"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 5,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "dealer_visits",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "dealer_name",
+                      "expression": "`dealer_name`"
+                    },
+                    {
+                      "name": "visits",
+                      "expression": "SUM(`service_visits`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "dealer_name",
+                  "displayName": "Dealer",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "visits",
+                  "displayName": "Visits",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Service visits by dealer"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "dealer_cost",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "dealer_name",
+                      "expression": "`dealer_name`"
+                    },
+                    {
+                      "name": "cost",
+                      "expression": "SUM(`service_cost_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "dealer_name",
+                  "displayName": "Dealer",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "cost",
+                  "displayName": "Service value USD",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Service value by dealer"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "dealers",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet",
+                  "fields": [
+                    {
+                      "name": "dealer_name",
+                      "expression": "`dealer_name`"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "service_visits",
+                      "expression": "SUM(`service_visits`)"
+                    },
+                    {
+                      "name": "warranty_cost",
+                      "expression": "SUM(`warranty_cost_usd`)"
+                    },
+                    {
+                      "name": "parts_demand",
+                      "expression": "SUM(`parts_demand`)"
+                    },
+                    {
+                      "name": "util",
+                      "expression": "TRY_DIVIDE(SUM(`active_vehicle_days`),SUM(`fleet_days`))"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "dealer_name",
+                    "displayName": "Dealer"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region"
+                  },
+                  {
+                    "fieldName": "service_visits",
+                    "displayName": "Visits"
+                  },
+                  {
+                    "fieldName": "warranty_cost",
+                    "displayName": "Warranty cost",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "parts_demand",
+                    "displayName": "Parts used"
+                  },
+                  {
+                    "fieldName": "util",
+                    "displayName": "Utilization",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Dealer scorecard"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "warranty_parts",
+      "displayName": "Warranty & parts",
+      "layout": [
+        {
+          "widget": {
+            "name": "warranty_dealer",
+            "queries": [
+              {
+                "name": "claims_dealer_id",
+                "query": {
+                  "datasetName": "claims",
+                  "fields": [
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "stock_dealer_id",
+                "query": {
+                  "datasetName": "stock",
+                  "fields": [
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealers",
+                    "queryName": "claims_dealer_id"
+                  },
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealers",
+                    "queryName": "stock_dealer_id"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Dealers"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 5,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "claim_trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "claims",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "amount",
+                      "expression": "SUM(`claim_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "displayName": "Claim date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "amount",
+                  "displayName": "Claim cost USD",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Warranty costs by date"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "warranty_claims",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "claims",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "claim_id",
+                      "expression": "`claim_id`"
+                    },
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    },
+                    {
+                      "name": "part_name",
+                      "expression": "`part_name`"
+                    },
+                    {
+                      "name": "claim_usd",
+                      "expression": "`claim_usd`"
+                    },
+                    {
+                      "name": "anomaly_status",
+                      "expression": "`anomaly_status`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "day",
+                    "displayName": "Claim date"
+                  },
+                  {
+                    "fieldName": "claim_id",
+                    "displayName": "Claim"
+                  },
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealer"
+                  },
+                  {
+                    "fieldName": "part_name",
+                    "displayName": "Part"
+                  },
+                  {
+                    "fieldName": "claim_usd",
+                    "displayName": "Claim amount",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "anomaly_status",
+                    "displayName": "Review"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Warranty claims"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "parts_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "stock",
+                  "fields": [
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    },
+                    {
+                      "name": "part_name",
+                      "expression": "`part_name`"
+                    },
+                    {
+                      "name": "available_stock",
+                      "expression": "`available_stock`"
+                    },
+                    {
+                      "name": "units_30d",
+                      "expression": "`units_30d`"
+                    },
+                    {
+                      "name": "lead_time_days",
+                      "expression": "`lead_time_days`"
+                    },
+                    {
+                      "name": "reorder_point",
+                      "expression": "`reorder_point`"
+                    },
+                    {
+                      "name": "stock_status",
+                      "expression": "`stock_status`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealer"
+                  },
+                  {
+                    "fieldName": "part_name",
+                    "displayName": "Part"
+                  },
+                  {
+                    "fieldName": "available_stock",
+                    "displayName": "On hand"
+                  },
+                  {
+                    "fieldName": "units_30d",
+                    "displayName": "Used in 30 days"
+                  },
+                  {
+                    "fieldName": "lead_time_days",
+                    "displayName": "Lead days"
+                  },
+                  {
+                    "fieldName": "reorder_point",
+                    "displayName": "Reorder at"
+                  },
+                  {
+                    "fieldName": "stock_status",
+                    "displayName": "Stock status"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Inventory and reorder points"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "service_intelligence",
+      "displayName": "Service intelligence",
+      "layout": [
+        {
+          "widget": {
+            "name": "ml_intro",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Service priorities\n",
+                "Risk scores estimate diagnostics-related service within three days. Results are based on synthetic data."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "risk_dealer",
+            "queries": [
+              {
+                "name": "risks_dealer_id",
+                "query": {
+                  "datasetName": "risks",
+                  "fields": [
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "forecasts_dealer_id",
+                "query": {
+                  "datasetName": "forecasts",
+                  "fields": [
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "sensor_anomalies_dealer_id",
+                "query": {
+                  "datasetName": "sensor_anomalies",
+                  "fields": [
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealers",
+                    "queryName": "risks_dealer_id"
+                  },
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealers",
+                    "queryName": "forecasts_dealer_id"
+                  },
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealers",
+                    "queryName": "sensor_anomalies_dealer_id"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Dealers"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "service_forecast",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "forecasts",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "expected",
+                      "expression": "SUM(`expected_visits`)"
+                    },
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "displayName": "Forecast date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "expected",
+                  "displayName": "Expected visits",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "dealer_id",
+                  "displayName": "Dealer",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Seven-day service forecast"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "vehicle_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risks",
+                  "fields": [
+                    {
+                      "name": "vehicle_id",
+                      "expression": "`vehicle_id`"
+                    },
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    },
+                    {
+                      "name": "as_of",
+                      "expression": "`as_of`"
+                    },
+                    {
+                      "name": "risk_score",
+                      "expression": "`risk_score`"
+                    },
+                    {
+                      "name": "threshold",
+                      "expression": "`threshold`"
+                    },
+                    {
+                      "name": "recommendation",
+                      "expression": "`recommendation`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "vehicle_id",
+                    "displayName": "Vehicle"
+                  },
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealer"
+                  },
+                  {
+                    "fieldName": "as_of",
+                    "displayName": "Features as of"
+                  },
+                  {
+                    "fieldName": "risk_score",
+                    "displayName": "Three-day risk",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "threshold",
+                    "displayName": "Threshold",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "recommendation",
+                    "displayName": "Recommendation"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Vehicle service risk"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 12,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "sensor_anomaly",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sensor_anomalies",
+                  "fields": [
+                    {
+                      "name": "vehicle_id",
+                      "expression": "`vehicle_id`"
+                    },
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    },
+                    {
+                      "name": "as_of",
+                      "expression": "`as_of`"
+                    },
+                    {
+                      "name": "anomaly_score",
+                      "expression": "`anomaly_score`"
+                    },
+                    {
+                      "name": "threshold",
+                      "expression": "`threshold`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "vehicle_id",
+                    "displayName": "Vehicle"
+                  },
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealer"
+                  },
+                  {
+                    "fieldName": "as_of",
+                    "displayName": "Date"
+                  },
+                  {
+                    "fieldName": "anomaly_score",
+                    "displayName": "Anomaly score",
+                    "format": {
+                      "type": "number-plain",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "threshold",
+                    "displayName": "Threshold",
+                    "format": {
+                      "type": "number-plain",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Unusual sensor readings"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "live_ops",
+      "displayName": "Live feed & operations",
+      "layout": [
+        {
+          "widget": {
+            "name": "live_caption",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Telemetry replay\n",
+                "This feed updates after a Lakeflow refresh processes a new batch of simulated events."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "recent_event_feed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "replay",
+                  "fields": [
+                    {
+                      "name": "event_at",
+                      "expression": "`event_at`"
+                    },
+                    {
+                      "name": "vehicle_id",
+                      "expression": "`vehicle_id`"
+                    },
+                    {
+                      "name": "dealer_id",
+                      "expression": "`dealer_id`"
+                    },
+                    {
+                      "name": "temperature_c",
+                      "expression": "`temperature_c`"
+                    },
+                    {
+                      "name": "battery_v",
+                      "expression": "`battery_v`"
+                    },
+                    {
+                      "name": "vibration_mm_s",
+                      "expression": "`vibration_mm_s`"
+                    },
+                    {
+                      "name": "vehicle_state",
+                      "expression": "`vehicle_state`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "event_at",
+                    "displayName": "Event time"
+                  },
+                  {
+                    "fieldName": "vehicle_id",
+                    "displayName": "Vehicle"
+                  },
+                  {
+                    "fieldName": "dealer_id",
+                    "displayName": "Dealer"
+                  },
+                  {
+                    "fieldName": "temperature_c",
+                    "displayName": "°C"
+                  },
+                  {
+                    "fieldName": "battery_v",
+                    "displayName": "Voltage"
+                  },
+                  {
+                    "fieldName": "vibration_mm_s",
+                    "displayName": "Vibration"
+                  },
+                  {
+                    "fieldName": "vehicle_state",
+                    "displayName": "State"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Latest cloud replay events"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "open_alerts",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "alerts",
+                  "fields": [
+                    {
+                      "name": "opened_at",
+                      "expression": "`opened_at`"
+                    },
+                    {
+                      "name": "severity",
+                      "expression": "`severity`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "entity_id",
+                      "expression": "`entity_id`"
+                    },
+                    {
+                      "name": "reason",
+                      "expression": "`reason`"
+                    },
+                    {
+                      "name": "owner",
+                      "expression": "`owner`"
+                    },
+                    {
+                      "name": "alert_id",
+                      "expression": "`alert_id`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "opened_at",
+                    "displayName": "Opened"
+                  },
+                  {
+                    "fieldName": "severity",
+                    "displayName": "Severity"
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "entity_id",
+                    "displayName": "Entity"
+                  },
+                  {
+                    "fieldName": "reason",
+                    "displayName": "Reason"
+                  },
+                  {
+                    "fieldName": "owner",
+                    "displayName": "Owner"
+                  },
+                  {
+                    "fieldName": "alert_id",
+                    "displayName": "Alert ID"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Alert center"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 12,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "audit_trail",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "audit",
+                  "fields": [
+                    {
+                      "name": "action_at",
+                      "expression": "`action_at`"
+                    },
+                    {
+                      "name": "action",
+                      "expression": "`action`"
+                    },
+                    {
+                      "name": "actor",
+                      "expression": "`actor`"
+                    },
+                    {
+                      "name": "alert_id",
+                      "expression": "`alert_id`"
+                    },
+                    {
+                      "name": "note",
+                      "expression": "`note`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "action_at",
+                    "displayName": "Timestamp"
+                  },
+                  {
+                    "fieldName": "action",
+                    "displayName": "Action"
+                  },
+                  {
+                    "fieldName": "actor",
+                    "displayName": "Actor"
+                  },
+                  {
+                    "fieldName": "alert_id",
+                    "displayName": "Alert ID"
+                  },
+                  {
+                    "fieldName": "note",
+                    "displayName": "Note"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Audit trail"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "governance",
+      "displayName": "Quality & model validation",
+      "layout": [
+        {
+          "widget": {
+            "name": "quality_results",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "checks",
+                  "fields": [
+                    {
+                      "name": "checked_at",
+                      "expression": "`checked_at`"
+                    },
+                    {
+                      "name": "check_name",
+                      "expression": "`check_name`"
+                    },
+                    {
+                      "name": "expected",
+                      "expression": "`expected`"
+                    },
+                    {
+                      "name": "observed",
+                      "expression": "`observed`"
+                    },
+                    {
+                      "name": "passed",
+                      "expression": "`passed`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "checked_at",
+                    "displayName": "Checked at"
+                  },
+                  {
+                    "fieldName": "check_name",
+                    "displayName": "Check"
+                  },
+                  {
+                    "fieldName": "expected",
+                    "displayName": "Expected"
+                  },
+                  {
+                    "fieldName": "observed",
+                    "displayName": "Observed"
+                  },
+                  {
+                    "fieldName": "passed",
+                    "displayName": "Passed"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Latest warehouse reconciliation"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "evaluated_models",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "model_metrics",
+                  "fields": [
+                    {
+                      "name": "model_name",
+                      "expression": "`model_name`"
+                    },
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "value",
+                      "expression": "`value`"
+                    },
+                    {
+                      "name": "train_rows",
+                      "expression": "`train_rows`"
+                    },
+                    {
+                      "name": "validation_rows",
+                      "expression": "`validation_rows`"
+                    },
+                    {
+                      "name": "test_rows",
+                      "expression": "`test_rows`"
+                    },
+                    {
+                      "name": "mlflow_run_id",
+                      "expression": "`mlflow_run_id`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "model_name",
+                    "displayName": "Model"
+                  },
+                  {
+                    "fieldName": "metric",
+                    "displayName": "Metric"
+                  },
+                  {
+                    "fieldName": "value",
+                    "displayName": "Value"
+                  },
+                  {
+                    "fieldName": "train_rows",
+                    "displayName": "Training"
+                  },
+                  {
+                    "fieldName": "validation_rows",
+                    "displayName": "Validation"
+                  },
+                  {
+                    "fieldName": "test_rows",
+                    "displayName": "Test"
+                  },
+                  {
+                    "fieldName": "mlflow_run_id",
+                    "displayName": "MLflow run ID"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Held-out model evaluation"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ]
+}

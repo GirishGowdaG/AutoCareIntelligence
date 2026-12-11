@@ -1,170 +1,49 @@
 # AutoCare Intelligence
 
-> **Connected-Vehicle & After-Sales Analytics Platform**  
-> *MastersCampus Academy — Enterprise Analytics Engineering Capstone*
+AutoCare Intelligence is an automotive after-sales analytics capstone built on Databricks Free Edition. It processes synthetic vehicle telemetry, diagnostics, service, warranty, and parts data into a published dashboard, predictive models, and an auditable alert workflow.
 
----
+## Architecture
 
-## 1. Executive Summary & Objective
-
-**AutoCare Intelligence** is an enterprise-grade connected-vehicle and after-sales analytics platform. The application combines real-time vehicular IoT telemetry, onboard diagnostic trouble codes (DTCs), dealership service records, manufacturer warranty claims, and parts inventory supply chain data to transition automotive OEMs and dealership networks from reactive scheduled maintenance to proactive, condition-based predictive intelligence.
-
----
-
-## 2. Platform Architecture
-
-```
-Source Systems (CAN Bus Simulator, ECU DTCs, DMS, Warranty Claims, Parts ERP)
-       │
-       ▼
-Apache Kafka Event Bus (Topics: telemetry.raw, diagnostics.raw, alerts.actions)
-       │
-       ▼
-Medallion Data Lakehouse
-  ├── Bronze (Raw Immutable JSON/Parquet)
-  └── Silver (Cleaned, Typed, Deduplicated Parquet)
-       │
-       ▼
-Data Warehouse (PostgreSQL / DuckDB / BigQuery Star Schema)
-  ├── Dimensions: dim_vehicle, dim_customer, dim_dealer, dim_model, dim_component, dim_date
-  └── Facts: fact_telemetry, fact_service, fact_warranty, fact_parts
-       │
-       ▼
-dbt Transformation Layer (Staging ➔ Intermediate ➔ Analytical Marts)
-       │
-       ├── ML & Intelligence Engine (Failure Risk, Sensor Anomaly, Demand Forecast, Warranty Outlier)
-       └── Automation & Decision Engine (Domain Rules ➔ Slack/Email Webhooks & Alert Audit Log)
-       │
-       ▼
-FastAPI Serving Layer (Async REST APIs + Server-Sent Events Live Telemetry)
-       │
-       ▼
-Next.js 14+ Frontend Application (Vehicle 360, Fleet Health, Dealer Dashboard, Warranty, Parts, Alerts)
+```mermaid
+flowchart LR
+  A[Historical generator] --> B[Bronze Delta tables]
+  J[Telemetry JSON] --> V[Unity Catalog volume]
+  V --> L[Auto Loader] --> B
+  B --> S[Silver validation and deduplication]
+  S --> G[Gold facts, dimensions and marts]
+  G --> Q[Warehouse checks] --> D[AI/BI dashboard]
+  G --> M[Daily ML workflow] --> R[Alert rules]
+  G --> R
+  R --> O[Alert Center and audit history] --> D
+  M --> D
 ```
 
----
+The historical generator produces ten source tables, including 400 vehicles and 114,764 sensor readings. The replay notebook writes 120 synthetic events per new hourly JSON file. Auto Loader ingests these files incrementally during a triggered Lakeflow run. Silver validates keys, ranges, and relationships and deduplicates events. Gold aggregates facts at the appropriate grain before joining them for reporting.
 
-## 3. Repository Structure
+## Reproduce the project
 
-```
-AutoCareIntelligence/
-├── AutoCare_Intelligence.pdf     # Authoritative Assignment Specification
-├── README.md                     # Platform Overview and Developer Guide
-├── requirements.txt              # Pinned Python Dependencies
-├── data/
-│   ├── raw/                      # Baseline Generated Datasets (CSV/Parquet)
-│   ├── bronze/                   # Raw Ingested Lake Storage
-│   └── silver/                   # Cleaned, Governed Lake Storage
-├── data_generator/               # Synthetic Automotive Data Generation Suite
-│   ├── config.py                 # Simulation Parameters and Master Lists
-│   ├── vehicle_physics.py        # Correlated CAN Bus Sensor Simulation
-│   └── generate_all.py           # Dataset Generator CLI
-├── streaming/                    # Kafka Streaming Producers and Consumers
-├── lakehouse/                    # PySpark / Lakehouse Cleansing Pipelines
-├── dbt_autocare/                 # dbt-core Project (Staging, Marts, Tests)
-├── backend/                      # FastAPI Application
-│   └── app/
-│       ├── main.py               # API Application Entrypoint
-│       ├── routers/              # 12 Modular API Endpoints
-│       └── schemas/              # Pydantic v2 Request/Response Models
-├── frontend/                     # Next.js 14 Web Application
-├── ml/                           # Predictive Maintenance & Anomaly Models
-├── automation/                   # Decision Engine & Webhook Dispatchers
-├── sql/                          # DDL Scripts & Dimensional Seeds
-├── tests/                        # Comprehensive Pytest & Data Quality Suite
-└── docs/                         # Architecture Diagrams & Data Dictionary
-    ├── data_dictionary.md        # Full Column-level Data Dictionary
-    └── architecture/             # System and Dimensional Diagrams
-```
+Follow the [click-by-click Databricks setup guide](databricks/README.md). The [seven notebook exports and dashboard definition](databricks/programs/) are ready to import into your own workspace.
 
----
+| Notebook | Purpose |
+| --- | --- |
+| 01_generate_source | Create schemas, the landing volume, and historical tables |
+| 02_replay_vehicle_events | Generate an hourly telemetry JSON batch |
+| 03_medallion_lakeflow | Define Bronze ingestion, Silver checks, and Gold models |
+| 04_validate_warehouse | Reconcile data across layers and record nine checks |
+| 05_train_vehicle_intelligence | Train and evaluate four models and track them in MLflow |
+| 06_evaluate_alerts | Generate alerts and record their creation |
+| 07_acknowledge_alert | Record an operator acknowledgement with its actor, time, and note |
 
-## 4. Source Data Contract (Assignment Section 4)
+## Analytics and operations
 
-| Source Domain | Required Fields (PDF) | Storage Format | Ingestion Pattern |
-| :--- | :--- | :--- | :--- |
-| **Vehicles** | `vehicle_id`, `model`, `variant`, `manufacture_date`, `dealer_id` | Parquet / SQL | Batch Snapshot |
-| **Telemetry** | `vehicle_id`, `timestamp`, `rpm`, `temperature`, `battery`, `vibration` | Kafka JSON / Parquet | Real-Time Streaming |
-| **Diagnostics** | `vehicle_id`, `timestamp`, `code`, `component`, `severity` | Kafka JSON / Parquet | Real-Time / Event-Driven |
-| **Service** | `service_id`, `vehicle_id`, `dealer_id`, `visit_date`, `issue`, `cost` | Parquet / SQL | Batch Daily |
-| **Warranty** | `claim_id`, `vehicle_id`, `component`, `claim_date`, `amount` | Parquet / SQL | Batch Daily |
-| **Parts** | `part_id`, `dealer_id`, `stock`, `lead_time` | Parquet / SQL | Periodic Snapshot |
+The dashboard has seven pages covering fleet, vehicles, dealers, warranty and parts, service intelligence, live telemetry and operations, and quality and evaluation. The headline KPIs are vehicle utilization, service visits per 100 fleet vehicle-days, warranty cost, diagnostic faults per 1,000 readings, dealer service value, and parts used.
 
----
+The telemetry job runs every four hours in Asia/Kolkata. It generates replay data, updates the pipeline, validates the warehouse, and refreshes the dashboard. The daily ML job runs at 07:30 IST. It scores three-day service-visit risk, identifies sensor and warranty anomalies, and forecasts seven days of dealer service demand. Model scores reflect synthetic data. Alert rules cover service risk, low parts stock, warranty cost spikes, and severe diagnostic faults.
 
-## 5. Development Setup
+A scheduled test ingested a separate three-event upload. All three events reached Bronze, Silver, Gold, and the Live Feed dataset. One test reading generated a cooling fault. All nine warehouse checks and the dashboard refresh succeeded. A separate operator demo verified alert acknowledgement and its audit history.
 
-### Prerequisites
-- Python 3.10+
-- Node.js v18+ and npm
-- Git
+## Technology
 
-### Quickstart
-1. Clone the repository and navigate to the project directory:
-   ```bash
-   git clone <repo-url> AutoCareIntelligence
-   cd AutoCareIntelligence
-   ```
-2. Set up and activate a Python virtual environment:
-   ```bash
-   python -m venv venv
-   # Windows PowerShell:
-   .\venv\Scripts\Activate.ps1
-   # Linux/macOS:
-   source venv/bin/activate
-   ```
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Generate baseline synthetic data:
-   ```bash
-   python -m data_generator.generate_all --vehicles 100 --days 90
-   ```
-5. Run the test suite:
-   ```bash
-   pytest tests/
-   ```
+Databricks, Unity Catalog, Delta Lake, Auto Loader, Lakeflow Spark Declarative Pipelines, Lakeflow Jobs, Python, PySpark, Spark SQL, pandas, NumPy, scikit-learn, MLflow, and Databricks AI/BI.
 
----
-
-## 6. Traceability to Assignment Requirements
-
-All requirements from `AutoCare_Intelligence.pdf` are mapped and tracked across 6 engineering phases:
-- **Phase 1 (Week 1):** Requirements, Governance, Data Generation & Data Dictionary *(Current)*
-- **Phase 2 (Week 2):** Lakehouse Ingestion & Warehouse Star Schema
-- **Phase 3 (Week 3):** Kafka Streaming, dbt Transformations & Data Quality Tests
-- **Phase 4 (Week 4):** Analytics Marts, ML Models & Decision Engine
-- **Phase 5 (Week 5):** FastAPI Backend & Next.js Frontend
-- **Phase 6 (Week 6):** Containerization, CI/CD, Cloud Deployment & Capstone Demo
-
-### Official Deliverables Inventory (PDF Section 17)
-The project tracks exactly **18 Mandatory Deliverables** and **1 Recommended Deliverable**:
-1. GitHub repository (Mandatory)
-2. Architecture diagram (Mandatory)
-3. ERD / star schema (Mandatory)
-4. Data dictionary (`docs/data_dictionary.md`) (Mandatory)
-5. SQL scripts (Mandatory)
-6. dbt project (Mandatory)
-7. Airflow workflows (Mandatory)
-8. Kafka streaming implementation (Mandatory)
-9. Data-quality tests (Mandatory)
-10. ML/forecasting/risk module (Mandatory)
-11. Automation/notification module (Mandatory)
-12. FastAPI backend (Mandatory)
-13. React/Next.js frontend (Mandatory)
-14. Docker configuration (Mandatory)
-15. CI/CD workflow (Mandatory)
-16. Cloud deployment (Mandatory)
-17. Test cases (Mandatory)
-18. Final presentation (Mandatory)
-19. Demo video (Recommended)
-
-### Architectural & Governance References
-- [Enterprise Data Dictionary](docs/data_dictionary.md)
-- [Architecture & Technology Decisions](docs/architecture/technology_decisions.md)
-- [System Architecture & Visual C4 Specifications](docs/architecture/system_architecture.md)
-- [Star Schema & Dimensional ERD Specification](docs/architecture/star_schema_erd.md)
-- [Cloud Deployment Architecture & TCO Cost Model](docs/deployment/cloud_architecture_and_cost.md)
-- [Capstone Presentation Deck Outline](docs/presentation/capstone_presentation.md)
-- [Capstone 5-Minute Demo Walkthrough Script](docs/demo/capstone_demo_walkthrough.md)
+The [earlier local implementation](https://github.com/GirishGowdaG/AutoCareIntelligence/tree/b65a312) is available in repository history. The existing local-stack source and CI remain available in this repository.
